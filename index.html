@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#102a43">
+<meta name="description" content="インベスコ 世界のベストの保有口数と分配金を試算するアプリ">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
+<link rel="stylesheet" href="style.css">
+<title>世界のベスト 分配金計算</title>
+</head>
+<body>
+<header class="top">
+  <div class="brand"><div class="mark">WB</div><div><div class="eyebrow">INVESCO / INCOME SIMULATOR</div><h1>世界のベスト</h1></div></div>
+  <div class="sub">分配金シミュレーター</div>
+</header>
+<main>
+  <section class="hero">
+    <div class="hero-label">毎月の受取分配金（税引後・概算）</div>
+    <div class="hero-value" id="netMonthly">—<small> 円</small></div>
+    <div class="hero-foot">入力条件に基づく試算です。将来の分配金を保証するものではありません。</div>
+  </section>
+
+  <section class="panel">
+    <div class="section-head"><span class="num">01</span><div><h2>買付条件</h2><p>購入時点の金額・基準価額を入力</p></div></div>
+    <label for="amount">買付金額 <span>円</span></label>
+    <input id="amount" type="number" min="1" step="10000" inputmode="numeric" value="100000">
+    <label for="nav">買付時の基準価額 <span>1万口当たり・円</span></label>
+    <input id="nav" type="number" min="1" step="1" inputmode="decimal" value="8500">
+    <label for="fee">購入時手数料 <span>％</span></label>
+    <input id="fee" type="number" min="0" max="99.99" step="0.01" inputmode="decimal" value="0">
+  </section>
+
+  <section class="panel">
+    <div class="section-head"><span class="num">02</span><div><h2>分配金・口座</h2><p>1万口当たりの分配金を設定</p></div></div>
+    <label for="distribution">分配金 <span>1万口当たり・税引前／円</span></label>
+    <input id="distribution" type="number" min="0" step="1" inputmode="numeric" value="150">
+    <div class="quick">
+      <button data-dist="50">50円</button><button data-dist="100">100円</button><button data-dist="150">150円</button><button data-dist="200">200円</button>
+    </div>
+    <label>口座区分</label>
+    <div class="segmented">
+      <button class="active" data-account="taxable">課税口座</button>
+      <button data-account="nisa">NISA口座</button>
+    </div>
+    <p class="hint" id="taxHint">課税口座：普通分配金に対して税率20.315％で概算。</p>
+  </section>
+
+  <section class="panel results">
+    <div class="section-head"><span class="num">03</span><div><h2>計算結果</h2><p>入力を変更すると自動更新</p></div></div>
+    <div class="result-row"><span>保有口数（概算）</span><strong id="units">—</strong></div>
+    <div class="result-row"><span>税引前・毎月</span><strong id="gross">—</strong></div>
+    <div class="result-row"><span>税金・毎月</span><strong id="tax">—</strong></div>
+    <div class="result-row total"><span>税引後・毎月</span><strong id="net">—</strong></div>
+    <div class="result-row"><span>税引前・年間（12回仮定）</span><strong id="grossYear">—</strong></div>
+    <div class="result-row"><span>税引後・年間（12回仮定）</span><strong id="netYear">—</strong></div>
+  </section>
+  <div class="actions"><button id="reset" class="secondary">初期値に戻す</button><button id="share" class="primary">結果を共有</button></div>
+  <p class="disclaimer">【ご注意】本アプリは概算ツールです。保有口数は買付金額・基準価額・購入時手数料から単純計算しています。実際の約定口数、購入時手数料、税額、分配金の取扱いは金融機関・商品・口座状況によって異なります。課税口座の税額は分配金全額が普通分配金であると仮定しています。元本払戻金（特別分配金）は非課税となるため、実際の税額とは異なる場合があります。分配金は変動し、支払われない場合もあります。</p>
+</main>
+<footer>世界のベスト 分配金計算 <span>個人用シミュレーター</span></footer>
+<script src="app.js"></script>
+</body>
+</html>

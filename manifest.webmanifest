@@ -1,0 +1,12 @@
+{
+  "id": "./",
+  "name": "世界のベスト 分配金計算",
+  "short_name": "分配金計算",
+  "lang": "ja",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f3f7fa",
+  "theme_color": "#102a43",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}

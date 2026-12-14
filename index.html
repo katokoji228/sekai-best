@@ -18,15 +18,21 @@
 </header>
 <main>
   <section class="hero">
-    <div class="hero-label">毎月の受取分配金（税引後・概算）</div>
-    <div class="hero-value" id="netMonthly">—<small> 円</small></div>
+    <div class="hero-label" id="netMonthlyLabel">毎月の受取分配金（税引後・概算）</div>
+    <div class="hero-value"><span id="netMonthly">—</span><small id="netMonthlyUnit" hidden> 円</small></div>
     <div class="hero-foot">入力条件に基づく試算です。将来の分配金を保証するものではありません。</div>
+    <nav class="hero-links" aria-label="ページ内メニュー">
+      <a class="hero-link" href="#charts">分配金グラフ</a>
+      <a class="hero-link" href="#scenarios">シナリオ比較</a>
+      <a class="hero-link" href="#goal">目標から逆算</a>
+      <a class="hero-link" href="#history">分配実績</a>
+    </nav>
   </section>
 
   <section class="panel">
     <div class="section-head"><span class="num">01</span><div><h2>買付条件</h2><p>購入時点の金額・基準価額を入力</p></div></div>
     <label for="amount">買付金額 <span>円</span></label>
-    <input id="amount" type="number" min="1" step="10000" inputmode="numeric" value="100000">
+    <input id="amount" type="number" min="1" step="1" inputmode="numeric" value="100000">
     <label for="nav">買付時の基準価額 <span>1万口当たり・円</span></label>
     <input id="nav" type="number" min="1" step="1" inputmode="decimal" value="8500">
     <label for="fee">購入時手数料 <span>％</span></label>
@@ -34,22 +40,57 @@
   </section>
 
   <section class="panel">
-    <div class="section-head"><span class="num">02</span><div><h2>分配金・口座</h2><p>1万口当たりの分配金を設定</p></div></div>
+    <div class="section-head"><span class="num">02</span><div><h2>分配金・税区分</h2><p>1万口当たりの分配金を設定</p></div></div>
     <label for="distribution">分配金 <span>1万口当たり・税引前／円</span></label>
     <input id="distribution" type="number" min="0" step="1" inputmode="numeric" value="150">
     <div class="quick">
       <button data-dist="50">50円</button><button data-dist="100">100円</button><button data-dist="150">150円</button><button data-dist="200">200円</button>
     </div>
-    <label>口座区分</label>
-    <div class="segmented">
-      <button class="active" data-account="taxable">課税口座</button>
-      <button data-account="nisa">NISA口座</button>
+    <p class="field-label" id="account-label">税区分</p>
+    <div class="segmented" role="group" aria-labelledby="account-label" aria-describedby="taxHint nisaNote">
+      <button type="button" class="active" data-account="taxable" aria-pressed="true">課税口座</button>
+      <button type="button" data-account="exempt" aria-pressed="false">非課税（参考）</button>
     </div>
     <p class="hint" id="taxHint">課税口座：普通分配金に対して税率20.315％で概算。</p>
+    <p class="hint" id="nisaNote">毎月決算型は現行NISAの新規買付対象外です。<a href="https://www.invesco.com/jp/ja/individual-investor/funds/featured-funds/global-best.html">対象タイプ（インベスコ公式）</a></p>
   </section>
 
+  <section class="panel charts" id="charts" aria-labelledby="charts-title" tabindex="-1">
+    <div class="section-head"><span class="num" aria-hidden="true">03</span><div><h2 id="charts-title">分配金グラフ</h2><p>入力条件を変えると自動更新</p></div></div>
+    <p class="chart-empty" id="chartEmpty" role="status" hidden>グラフを表示するには入力条件を確認してください。</p>
+    <div id="chartBody" hidden>
+      <div class="chart-card">
+        <div class="chart-header">
+          <h3>受取累計 <span>税引後</span></h3>
+          <div class="segmented chart-period" role="group" aria-label="グラフの表示期間">
+            <button type="button" data-months="3" aria-pressed="false">3か月</button>
+            <button type="button" data-months="6" aria-pressed="false">6か月</button>
+            <button type="button" class="active" data-months="12" aria-pressed="true">12か月</button>
+          </div>
+        </div>
+        <p class="chart-value" role="status"><span id="cumulativePeriod"></span><strong id="cumulativeTotal"></strong></p>
+        <p class="chart-unit" aria-hidden="true">累計額（円）</p>
+        <div class="trend-chart" aria-hidden="true">
+          <div class="trend-axis" id="trendAxis"></div>
+          <div class="trend-plot" id="trendPlot"></div>
+          <div class="trend-months" id="trendMonths"></div>
+        </div>
+        <p class="trend-x-label" aria-hidden="true">経過月数（か月）</p>
+        <p class="chart-note">毎月同額と仮定し、丸め前の金額から累計を計算。資産残高や運用益の推移ではありません。</p>
+      </div>
+      <div class="chart-card breakdown">
+        <h3>1か月の内訳</h3>
+        <p class="breakdown-total">税引前の合計 <strong id="chartGross"></strong></p>
+        <div class="breakdown-bar" aria-hidden="true"><span id="netSegment"></span><span id="taxSegment"></span></div>
+        <dl class="breakdown-values">
+          <div><dt><span class="chart-key net-key" aria-hidden="true"></span>手取り（税引後）</dt><dd id="chartNet"></dd></div>
+          <div><dt><span class="chart-key tax-key" aria-hidden="true"></span>税金</dt><dd id="chartTax"></dd></div>
+        </dl>
+      </div>
+    </div>
+  </section>
   <section class="panel results">
-    <div class="section-head"><span class="num">03</span><div><h2>計算結果</h2><p>入力を変更すると自動更新</p></div></div>
+    <div class="section-head"><span class="num">04</span><div><h2>計算結果</h2><p>入力を変更すると自動更新</p></div></div>
     <div class="result-row"><span>保有口数（概算）</span><strong id="units">—</strong></div>
     <div class="result-row"><span>税引前・毎月</span><strong id="gross">—</strong></div>
     <div class="result-row"><span>税金・毎月</span><strong id="tax">—</strong></div>
@@ -58,9 +99,52 @@
     <div class="result-row"><span>税引後・年間（12回仮定）</span><strong id="netYear">—</strong></div>
   </section>
   <div class="actions"><button id="reset" class="secondary">初期値に戻す</button><button id="share" class="primary">結果を共有</button></div>
+  <section class="panel feature-panel" id="scenarios" aria-labelledby="scenarios-title" tabindex="-1">
+    <div class="section-head"><span class="num" aria-hidden="true">05</span><div><h2 id="scenarios-title">分配金シナリオを比較</h2><p>分配金が変わった場合の月々の手取り</p></div></div>
+    <p class="feature-note" id="scenario-note">買付条件・税区分はそのままで、1万口当たりの分配金だけを変更した試算です。</p>
+    <p class="chart-empty" id="scenarioEmpty" role="status" hidden>比較するには、買付金額・基準価額・手数料を確認してください。</p>
+    <table class="scenario-table" aria-describedby="scenario-note" id="scenarioTable" hidden>
+      <thead><tr><th scope="col">分配金 <small>税引前／1万口</small></th><th scope="col">月の手取り <small>税引後／概算</small></th></tr></thead>
+      <tbody id="scenarioRows"></tbody>
+    </table>
+  </section>
+
+  <section class="panel feature-panel" id="goal" aria-labelledby="goal-title" tabindex="-1">
+    <div class="section-head"><span class="num" aria-hidden="true">06</span><div><h2 id="goal-title">目標の手取り額から逆算</h2><p>必要な保有口数と買付金額の目安</p></div></div>
+    <label for="target">月の目標手取り <span>税引後・円</span></label>
+    <input id="target" type="number" min="1" step="1" inputmode="numeric" value="10000" aria-describedby="goal-assumptions">
+    <p class="feature-note" id="goal-assumptions">上で設定した基準価額・手数料・分配金・税区分を使用します。現在の買付金額は逆算に影響しません。</p>
+    <p class="chart-empty" id="goalMessage" role="status" hidden></p>
+    <dl class="goal-results" id="goalResults" hidden aria-live="polite" aria-atomic="true">
+      <div><dt>必要な保有口数</dt><dd id="goalUnits"></dd></div>
+      <div><dt>必要な買付金額 <small>手数料込み</small></dt><dd id="goalAmount"></dd></div>
+    </dl>
+    <p class="chart-note">口数・金額は切り上げ。毎月同じ分配金を受け取ると仮定した試算で、目標額の受取りを保証するものではありません。</p>
+  </section>
+
+  <section class="panel feature-panel history" id="history" aria-labelledby="history-title" tabindex="-1">
+    <div class="section-head"><span class="num" aria-hidden="true">07</span><div><h2 id="history-title">公式の分配実績</h2><p>インベスコ「世界のベスト」為替ヘッジなし・毎月決算型</p></div></div>
+    <p class="chart-empty" id="historyEmpty">掲載データを表示できません。公式ページで分配履歴を確認できます。</p>
+    <div id="historyBody" hidden>
+      <div class="history-latest">
+        <div><div class="history-date-label">掲載データの最終決算日</div><time id="historyLatestDate"></time></div>
+        <div><div class="history-date-label">税引前／1万口</div><strong id="historyLatestAmount"></strong></div>
+      </div>
+      <details class="history-details">
+        <summary id="historySummary">掲載の分配実績一覧</summary>
+        <table class="history-table" aria-label="決算日別の分配実績">
+          <thead><tr><th scope="col">決算日</th><th scope="col">分配金（税引前／1万口）</th></tr></thead>
+          <tbody id="historyRows"></tbody>
+        </table>
+      </details>
+      <p class="feature-note">データ確認日：<time id="historyVerifiedOn"></time>。自動更新はしていません。過去の実績は将来の分配金を保証するものではありません。</p>
+    </div>
+    <a class="history-source" href="https://www.invesco.com/jp/ja/individual-investor/funds/detail/312901.html">出典：インベスコ公式ファンドページ</a>
+  </section>
   <p class="disclaimer">【ご注意】本アプリは概算ツールです。保有口数は買付金額・基準価額・購入時手数料から単純計算しています。実際の約定口数、購入時手数料、税額、分配金の取扱いは金融機関・商品・口座状況によって異なります。課税口座の税額は分配金全額が普通分配金であると仮定しています。元本払戻金（特別分配金）は非課税となるため、実際の税額とは異なる場合があります。分配金は変動し、支払われない場合もあります。</p>
 </main>
 <footer>世界のベスト 分配金計算 <span>個人用シミュレーター</span></footer>
+<script src="distribution-history.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

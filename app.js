@@ -14,6 +14,12 @@ let account = "taxable";
 let months = 12;
 let result = null;
 
+const fundFeedUrl = "https://raw.githubusercontent.com/katokoji228/sekai-best/refs/heads/codex/fund-data/fund-data.json";
+const fundStorageKey = "sekaiBestOfficialFundData";
+let fundData = null;
+let refreshingFund = false;
+let navEditRevision = 0;
+
 function calculate() {
   const terms = purchaseTerms();
   const units = holdings(terms);
@@ -165,24 +171,137 @@ function setDate(element, iso) {
   element.textContent = displayDate(iso);
 }
 
-function renderHistory() {
-  if (typeof officialDistributions === "undefined" || !officialDistributions.rows.length) return;
-  const { rows, verifiedOn } = officialDistributions;
+function isIsoDay(value) {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(date.valueOf()) && date.toISOString().slice(0, 10) === value;
+}
+
+function isFundData(data) {
+  if (data?.fundCode !== "312901" || !isIsoDay(data.checkedOn)
+      || !isIsoDay(data.nav?.date) || data.nav.date > data.checkedOn
+      || !Number.isSafeInteger(data.nav.amount) || data.nav.amount <= 0
+      || !Array.isArray(data.rows) || !data.rows.length) return false;
+  return data.rows.every((row, index) => Array.isArray(row) && row.length === 2
+    && isIsoDay(row[0]) && row[0] <= data.checkedOn
+    && Number.isSafeInteger(row[1]) && row[1] >= 0
+    && (index === 0 || row[0] < data.rows[index - 1][0]));
+}
+
+function canReplaceFundData(next, previous) {
+  if (!previous) return true;
+  if (next.checkedOn < previous.checkedOn || next.nav.date < previous.nav.date) return false;
+  const settlements = new Set(next.rows.map(([date]) => date));
+  return previous.rows.every(([date]) => settlements.has(date));
+}
+
+function initialFundData() {
+  const bundled = typeof bundledFundData !== "undefined" && isFundData(bundledFundData) ? bundledFundData : null;
+  try {
+    const saved = JSON.parse(localStorage.getItem(fundStorageKey));
+    if (isFundData(saved) && canReplaceFundData(saved, bundled)) return saved;
+  } catch { /* Use the bundled data if storage is unavailable or invalid. */ }
+  return bundled;
+}
+
+function setFundStatus(id, text, error = false) {
+  const status = $(id);
+  status.textContent = text;
+  status.dataset.error = String(error);
+}
+
+function applyFundNav() {
+  if (!fundData) return;
+  const { date, amount } = fundData.nav;
+  navEditRevision++;
+  $("nav").value = amount;
+  calculate();
+  setFundStatus("navFeedStatus", `${displayDate(date)}の基準価額 ${yen(amount)} を試算に反映しました。`);
+}
+
+async function refreshFundData(applyNav) {
+  if (refreshingFund) return;
+  const revisionAtStart = navEditRevision;
+  const statusId = applyNav ? "navFeedStatus" : "historyFeedStatus";
+  refreshingFund = true;
+  $("refreshNav").disabled = true;
+  $("refreshHistory").disabled = true;
+  setFundStatus(statusId, "公式データの配信分を取得しています…");
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 8000);
+  try {
+    const response = await fetch(fundFeedUrl, { cache: "no-store", credentials: "omit", signal: controller.signal });
+    if (!response.ok) throw new Error("Fund feed unavailable");
+    const snapshot = await response.json();
+    if (!isFundData(snapshot) || !canReplaceFundData(snapshot, fundData)) throw new Error("Invalid or outdated fund feed");
+    fundData = snapshot;
+    try { localStorage.setItem(fundStorageKey, JSON.stringify(snapshot)); } catch { /* Optional offline storage. */ }
+    renderFundData();
+    if (!applyNav) {
+      setFundStatus(statusId, `分配履歴を更新しました（配信データ確認日：${displayDate(snapshot.checkedOn)}）。`);
+    } else if (revisionAtStart !== navEditRevision) {
+      setFundStatus(statusId, "表示額を更新しました。入力中の基準価額は変更していません。");
+    } else {
+      applyFundNav();
+    }
+  } catch {
+    if (applyNav) {
+      setFundStatus(statusId, fundData
+        ? "更新データを取得できませんでした。入力値は変更していません。表示額は日付を確認して反映できます。"
+        : "更新データを取得できませんでした。基準価額は手入力できます。", true);
+    } else {
+      setFundStatus(statusId, fundData
+        ? "更新データを取得できませんでした。保存済みの分配履歴を表示しています。"
+        : "更新データを取得できませんでした。公式ページで分配履歴を確認できます。", true);
+    }
+  } finally {
+    clearTimeout(timeout);
+    refreshingFund = false;
+    $("refreshNav").disabled = false;
+    $("refreshHistory").disabled = false;
+  }
+}
+
+function renderFundData() {
+  if (!fundData) return;
+  const { nav, rows, checkedOn } = fundData;
+  setDate($("fundNavDate"), nav.date);
+  $("fundNavAmount").textContent = yen(nav.amount);
+  $("fundQuote").hidden = false;
+  $("applyShownNav").hidden = false;
+
   const [latestDate, latestAmount] = rows[0];
   setDate($("historyLatestDate"), latestDate);
-  setDate($("historyVerifiedOn"), verifiedOn);
+  setDate($("historyVerifiedOn"), checkedOn);
   $("historyLatestAmount").textContent = yen(latestAmount);
-  $("historySummary").textContent = `掲載${rows.length}期の一覧を見る`;
-  $("historyRows").replaceChildren(...rows.map(([date, amount]) => {
+  $("historySummary").textContent = `分配金履歴を見る（全${rows.length}期）`;
+  const range = $("historyRange");
+  const previousRange = range.value;
+  const years = [...new Set(rows.map(([date]) => date.slice(0, 4)))];
+  range.replaceChildren(new Option("直近12期", "recent"), new Option("全期間", "all"),
+    ...years.map(year => new Option(`${year}年`, year)));
+  if (["recent", "all", ...years].includes(previousRange)) range.value = previousRange;
+  renderHistoryRows();
+  $("historyEmpty").hidden = true;
+  $("historyBody").hidden = false;
+}
+
+function renderHistoryRows() {
+  if (!fundData) return;
+  const selection = $("historyRange").value;
+  const { rows } = fundData;
+  const selected = selection === "recent" ? rows.slice(0, 12)
+    : selection === "all" ? rows : rows.filter(([date]) => date.startsWith(`${selection}-`));
+  const fragment = document.createDocumentFragment();
+  for (const [date, amount] of selected) {
     const row = document.createElement("tr");
     const time = document.createElement("time");
     setDate(time, date);
     row.insertCell().append(time);
     row.insertCell().textContent = yen(amount);
-    return row;
-  }));
-  $("historyEmpty").hidden = true;
-  $("historyBody").hidden = false;
+    fragment.append(row);
+  }
+  $("historyRows").replaceChildren(fragment);
 }
 
 // Choose readable axis intervals while keeping a common zero baseline.
@@ -272,7 +391,14 @@ function syncSelections() {
   selectButton(periodButtons, button => Number(button.dataset.months) === months);
 }
 
-fields.forEach(id => $(id).addEventListener("input", calculate));
+fields.forEach(id => $(id).addEventListener("input", () => {
+  if (id === "nav") navEditRevision++;
+  calculate();
+}));
+$("refreshNav").addEventListener("click", () => refreshFundData(true));
+$("applyShownNav").addEventListener("click", applyFundNav);
+$("refreshHistory").addEventListener("click", () => refreshFundData(false));
+$("historyRange").addEventListener("change", renderHistoryRows);
 $("target").addEventListener("input", () => renderGoal());
 document.querySelectorAll("[data-dist]").forEach(button => button.addEventListener("click", () => {
   $("distribution").value = button.dataset.dist;
@@ -290,6 +416,8 @@ periodButtons.forEach(button => button.addEventListener("click", () => {
   save();
 }));
 $("reset").addEventListener("click", () => {
+  navEditRevision++;
+  setFundStatus("navFeedStatus", "");
   [...fields, "target"].forEach(id => { $(id).value = $(id).defaultValue; });
   account = "taxable";
   months = 12;
@@ -312,7 +440,8 @@ $("share").addEventListener("click", async () => {
 restore();
 syncSelections();
 calculate();
-renderHistory();
+fundData = initialFundData();
+renderFundData();
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
   window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(() => {}));
 }

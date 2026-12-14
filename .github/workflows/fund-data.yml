@@ -1,0 +1,55 @@
+name: Refresh official fund data
+
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/fund-data.yml', 'scripts/refresh_fund_data.py']
+  schedule:
+    # 10:27 and 20:27 JST on weekdays; actual execution may be delayed.
+    - cron: '27 1,11 * * 1-5'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: official-fund-data
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - name: Validate official figures and publish data only
+        shell: bash
+        run: |
+          set -euo pipefail
+          data_branch=codex/fund-data
+          temp_dir="$(mktemp -d)"
+          options=()
+          has_branch=false
+          if git ls-remote --exit-code --heads origin "refs/heads/$data_branch" >/dev/null; then
+            git fetch --no-tags origin "refs/heads/$data_branch"
+            git show FETCH_HEAD:fund-data.json > "$temp_dir/previous.json"
+            options+=(--previous "$temp_dir/previous.json")
+            has_branch=true
+          else
+            status=$?
+            if [ "$status" -ne 2 ]; then exit "$status"; fi
+          fi
+          python3 scripts/refresh_fund_data.py "$temp_dir/fund-data.json" "${options[@]}"
+          if "$has_branch"; then
+            git switch --detach FETCH_HEAD
+          else
+            git switch --orphan "$data_branch"
+          fi
+          cp "$temp_dir/fund-data.json" fund-data.json
+          git add -- fund-data.json
+          if git diff --cached --quiet; then exit 0; fi
+          git -c user.name='github-actions[bot]' \
+              -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+              commit -m 'Refresh official NAV and distributions'
+          git push origin "HEAD:refs/heads/$data_branch"

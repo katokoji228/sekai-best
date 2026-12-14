@@ -35,6 +35,16 @@
     <input id="amount" type="number" min="1" step="1" inputmode="numeric" value="100000">
     <label for="nav">買付時の基準価額 <span>1万口当たり・円</span></label>
     <input id="nav" type="number" min="1" step="1" inputmode="decimal" value="8500">
+    <div class="fund-quote" id="fundQuote" hidden>
+      <div><span>公式掲載の基準価額</span><small>1万口当たり・<time id="fundNavDate"></time>時点</small></div>
+      <strong id="fundNavAmount"></strong>
+    </div>
+    <div class="fund-actions">
+      <button class="fund-button" type="button" id="refreshNav">公式基準価額を取得して反映</button>
+      <button class="fund-button fund-button-secondary" type="button" id="applyShownNav" hidden>表示中の額を反映</button>
+    </div>
+    <p class="fund-status" id="navFeedStatus" role="status"></p>
+    <p class="hint quote-note">為替ヘッジなし・毎月決算型の公表値です。買付時の価格を試算したい場合は、上の欄に直接入力できます。</p>
     <label for="fee">購入時手数料 <span>％</span></label>
     <input id="fee" type="number" min="0" max="99.99" step="0.01" inputmode="decimal" value="0">
   </section>
@@ -124,6 +134,8 @@
 
   <section class="panel feature-panel history" id="history" aria-labelledby="history-title" tabindex="-1">
     <div class="section-head"><span class="num" aria-hidden="true">07</span><div><h2 id="history-title">公式の分配実績</h2><p>インベスコ「世界のベスト」為替ヘッジなし・毎月決算型</p></div></div>
+    <button class="fund-button" type="button" id="refreshHistory">分配履歴を更新</button>
+    <p class="fund-status" id="historyFeedStatus" role="status"></p>
     <p class="chart-empty" id="historyEmpty">掲載データを表示できません。公式ページで分配履歴を確認できます。</p>
     <div id="historyBody" hidden>
       <div class="history-latest">
@@ -132,12 +144,17 @@
       </div>
       <details class="history-details">
         <summary id="historySummary">掲載の分配実績一覧</summary>
+        <label class="history-range-label" for="historyRange">表示範囲</label>
+        <select id="historyRange">
+          <option value="recent">直近12期</option>
+          <option value="all">全期間</option>
+        </select>
         <table class="history-table" aria-label="決算日別の分配実績">
           <thead><tr><th scope="col">決算日</th><th scope="col">分配金（税引前／1万口）</th></tr></thead>
           <tbody id="historyRows"></tbody>
         </table>
       </details>
-      <p class="feature-note">データ確認日：<time id="historyVerifiedOn"></time>。自動更新はしていません。過去の実績は将来の分配金を保証するものではありません。</p>
+      <p class="feature-note">配信データの確認日：<time id="historyVerifiedOn"></time>。上のボタンで最新の配信分を読み込みます。過去の実績は将来の分配金を保証するものではありません。</p>
     </div>
     <a class="history-source" href="https://www.invesco.com/jp/ja/individual-investor/funds/detail/312901.html">出典：インベスコ公式ファンドページ</a>
   </section>
